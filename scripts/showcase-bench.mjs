@@ -3,7 +3,7 @@
 //   node scripts/showcase-bench.mjs collect --out DIR [--project ceshi] [--ports 60833] [--pcb 名称] [--sch 名称] [--easyeda BIN]
 //   node scripts/showcase-bench.mjs record --board ID --exec DIR --readback DIR [选项…]
 //   node scripts/showcase-bench.mjs table [--board ID] [--all]
-// 协议与字段说明见 docs/validation/showcase-bench/README.md。
+// 协议与字段说明见 PROTOCOL.md。
 // 只读本地文件；collect 只经 easyeda CLI 做保存、重载与只读回读（EASYEDA_NO_AUTOSTART=1），不碰界面。
 // 读不到的指标记 null（未记录），不估算冒充实测。
 import { execFileSync } from 'node:child_process';
@@ -12,7 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const BENCH_DIR = join(ROOT, 'docs', 'validation', 'showcase-bench');
+export const BENCH_DIR = join(ROOT, 'results');
 export const PROTOCOL = 'showcase-bench/v1';
 export const BOARDS = ['ch340-usb-serial', 'pd-trigger', 'esp32-c3', 'powerboost-500', 'arduino-nano', 'stm32-bluepill', 'rp2040-pico'];
 
@@ -164,6 +164,8 @@ export function summarizeReadback(files) {
   const reload = json('doc-reload.json');
   const check = files['pcb-check.txt'] ?? '';
   const sev = check.match(/ERROR=(\d+)\s+WARN=(\d+)/);
+  const sch = json('sch-check.json');
+  const checked = typeof sch?.passed === 'boolean' && Array.isArray(sch.findings) && sch.summary?.total === sch.findings.length;
   const schDrc = (files['sch-drc.txt'] ?? '').match(/(\d+) fatal, (\d+) error/);
   const counts = drc?.counts ?? null;
   const unrouted = counts ? (counts['Connection Error'] ?? 0) : null;
@@ -176,10 +178,13 @@ export function summarizeReadback(files) {
     drcCounts: counts,
     unrouted,
     unroutedNets: drc?.netCounts ? (drc.netCounts['Connection Error'] ?? 0) : null,
+    schCheckPassed: checked ? sch.passed : null,
+    schFindings: checked ? sch.findings.length : null,
     schErrors: schDrc ? Number(schDrc[1]) + Number(schDrc[2]) : null,
     checkErrors: sev ? Number(sev[1]) : null,
     checkWarnings: sev ? Number(sev[2]) : null,
     copperLayers: json('pcb-layers.json')?.copperLayerCount ?? null,
+    nativeArcs: outline?.nativeArcs ?? null, sourceArcs: outline?.sourceArcs ?? null,
     boardMm: outline?.width && outline?.height ? [round(outline.width / MIL_PER_MM, 2), round(outline.height / MIL_PER_MM, 2)] : null,
     tracks: json('pcb-track-list.json')?.count ?? null,
     vias: json('pcb-via-list.json')?.count ?? null,
@@ -199,8 +204,8 @@ export function readReadbackDir(dir) {
 export function judge({ outcome, process, interventions }) {
   // 回读缺一项（重载、PCB DRC、pcb check、原理图 DRC）就不下结论。
   if (!outcome || [outcome.drcTotal, outcome.reloaded, outcome.checkErrors, outcome.schErrors].some(v => v === null || v === undefined)) return 'unknown';
-  if (outcome.collectFailures?.length) return 'unknown';
-  const clean = outcome.reloaded === true && outcome.drcTotal === 0 && outcome.unrouted === 0 && outcome.checkErrors === 0 && outcome.schErrors === 0;
+  if (outcome.schCheckPassed === null || outcome.collectFailures?.length) return 'unknown';
+  const clean = outcome.reloaded === true && outcome.drcTotal === 0 && outcome.unrouted === 0 && outcome.checkErrors === 0 && outcome.schErrors === 0 && outcome.schCheckPassed !== false;
   if (clean && !interventions) return 'pass';
   if (clean) return 'pass-assisted';
   if ((outcome.tracks ?? 0) > 0) return 'partial';
@@ -271,7 +276,7 @@ const COLLECT_PCB = [
   ['pcb-pour-list.json', ['pcb', 'pour-list']],
   ['pcb-report.json', ['pcb', 'report']],
 ];
-const COLLECT_SCH = [['sch-drc.txt', ['sch', 'drc']]];
+const COLLECT_SCH = [['sch-check.json', ['sch', 'check', '--json']], ['sch-drc.txt', ['sch', 'drc']]];
 
 // CLI 的 --ports 只收区间；单个端口写成 60833-60833。
 export const portRange = v => (/^\d+$/.test(String(v)) ? `${v}-${v}` : String(v));
@@ -355,7 +360,7 @@ async function main(argv) {
     for (const r of rows) { const p = validateRun(r); if (p.length) throw new Error(`${r.runId}: ${p.join('；')}`); }
     return console.log(renderTable(rows, { board: opts.board, all: !!opts.all }));
   }
-  console.log('用法：showcase-bench.mjs collect|record|table（见 docs/validation/showcase-bench/README.md）');
+  console.log('用法：showcase-bench.mjs collect|record|table（见 PROTOCOL.md）');
   process.exitCode = cmd ? 2 : 0;
 }
 

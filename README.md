@@ -4,6 +4,8 @@
 >
 > **开源端到端 AI PCB 设计基准测试** — 在嘉立创 EDA 专业版（EasyEDA Pro）中，基于开源 [`easyeda-agent`](https://github.com/zhoushoujianwork/easyeda-agent) 与 [**EdaDesk**](https://eda.daboluo.cc)，对主流大模型与智能体进行从零到保存重载、原生 DRC 回读的统一实测。
 
+[STM32F103C8T6 扩展板七轮复测](reports/stm32-bluepill-20261226.md) · 6 completed runs, 1 interrupted. Scored separately from the five-board leaderboard.
+
 **Live Interactive Leaderboard / 在线交互榜单**: [https://eda.daboluo.cc/benchmark](https://eda.daboluo.cc/benchmark)
 
 ---

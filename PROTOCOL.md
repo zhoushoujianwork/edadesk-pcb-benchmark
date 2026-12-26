@@ -39,6 +39,7 @@ This executes in sequence:
 4. `easyeda pcb check` (engineering rules: dangling tracks, clearance, silkscreen, via-in-pad, etc.)
 5. `easyeda pcb layers`, `outline-get`, `track-list`, `via-list`, `pour-list`, `report`
 6. `easyeda sch drc` (schematic ERC/DRC)
+7. From STM32 R7 onward, collect `easyeda sch check --json` as well. New runs require `schCheckPassed === true` to pass. Missing or incomplete results yield `unknown`. Historical rows retain their original grade.
 
 ## 4. Deterministic Grading Criteria
 
